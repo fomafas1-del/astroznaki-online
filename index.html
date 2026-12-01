@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="referrer" content="no-referrer">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="theme-color" content="#FBF8F3">
   <title>Мира · Бесплатная личная расшифровка по дате рождения</title>
   <meta name="description" content="По Вашей дате рождения бесплатно соберу персональную расшифровку на ближайшие 4 недели: сильные дни, дни-паузы и главные акценты месяца.">
@@ -130,8 +130,21 @@
       flex-shrink: 0;
     }
   </style>
+  <!-- Yandex.Metrika counter -->
+  <script type="text/javascript">
+    (function(m,e,t,r,i,k,a){
+      m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+      m[i].l=1*new Date();
+      for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
+      k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
+    })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=114808108', 'ym');
+
+    ym(114808108, 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});
+  </script>
+  <!-- /Yandex.Metrika counter -->
 </head>
 <body>
+  <noscript><div><img src="https://mc.yandex.ru/watch/114808108" style="position:absolute; left:-9999px;" alt=""></div></noscript>
   <main class="wrap">
     <section class="card">
       <div class="avatar-ring">
@@ -139,7 +152,7 @@
       </div>
       <div class="brand">✦ Мира · Астрология</div>
       <h1>Личная расшифровка по дате рождения</h1>
-      <p class="sub">Удачные и осторожные дни на 4 недели — соберу бесплатно.</p>
+      <p class="sub">Удачные и осторожные дни на 4 недели – соберу бесплатно.</p>
       <a id="telegram-link" class="cta" href="https://t.me/mira_znaki_bot?start=bio" rel="noopener">
         <svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"></path>
@@ -152,10 +165,18 @@
     (() => {
       const params = new URLSearchParams(window.location.search);
       const source = params.get("s") ?? params.get("start") ?? params.get("utm_source") ?? "";
+      const resolved = /^[a-z0-9_-]{1,32}$/.test(source) ? source : "bio";
       const link = document.getElementById("telegram-link");
       const target = new URL(link.href);
-      target.searchParams.set("start", /^[a-z0-9_-]{1,32}$/.test(source) ? source : "bio");
+      target.searchParams.set("start", resolved);
       link.href = target.href;
+      if (typeof link.addEventListener === "function") {
+        link.addEventListener("click", () => {
+          if (typeof window.ym === "function") {
+            window.ym(114808108, "reachGoal", "click_tg", { source: resolved });
+          }
+        });
+      }
     })();
   </script>
 </body>
