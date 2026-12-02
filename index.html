@@ -163,6 +163,7 @@
   </main>
   <script>
     (() => {
+      const BOT_USERNAME = "mira_znaki_bot";
       const params = new URLSearchParams(window.location.search);
       const source = params.get("s") ?? params.get("start") ?? params.get("utm_source") ?? "";
       const resolved = /^[a-z0-9_-]{1,32}$/.test(source) ? source : "bio";
@@ -170,11 +171,66 @@
       const target = new URL(link.href);
       target.searchParams.set("start", resolved);
       link.href = target.href;
+
+      const ua = typeof navigator === "object" && navigator ? String(navigator.userAgent || "") : "";
+      const isAndroid = /android/i.test(ua);
+      const intentUrl =
+        `intent://resolve?domain=${BOT_USERNAME}&start=${encodeURIComponent(resolved)}` +
+        `#Intent;scheme=tg;action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(target.href)};end`;
+
+      let fallbackTimer = null;
+      let intentAttempted = false;
+      const clearFallback = () => {
+        if (fallbackTimer !== null) {
+          clearTimeout(fallbackTimer);
+          fallbackTimer = null;
+        }
+      };
+      const markLeftPage = () => {
+        clearFallback();
+        intentAttempted = false;
+      };
+      const onVisibilityChange = () => {
+        if (typeof document === "object" && document && document.hidden) markLeftPage();
+      };
+      if (isAndroid) {
+        if (typeof document === "object" && document && typeof document.addEventListener === "function") {
+          document.addEventListener("visibilitychange", onVisibilityChange);
+        }
+        if (typeof window === "object" && window && typeof window.addEventListener === "function") {
+          window.addEventListener("pagehide", markLeftPage);
+        }
+      }
+
       if (typeof link.addEventListener === "function") {
-        link.addEventListener("click", () => {
+        link.addEventListener("click", (event) => {
           if (typeof window.ym === "function") {
             window.ym(114808108, "reachGoal", "click_tg", { source: resolved });
           }
+          if (
+            !isAndroid ||
+            intentAttempted ||
+            !event ||
+            event.defaultPrevented ||
+            (event.button !== undefined && event.button !== 0) ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          ) {
+            clearFallback();
+            return;
+          }
+          event.preventDefault();
+          intentAttempted = true;
+          clearFallback();
+          window.location.href = intentUrl;
+          fallbackTimer = setTimeout(() => {
+            fallbackTimer = null;
+            if (!document.hidden) {
+              window.location.href = target.href;
+            }
+          }, 2500);
         });
       }
     })();
