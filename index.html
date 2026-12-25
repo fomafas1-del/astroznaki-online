@@ -129,6 +129,51 @@
       height: 21px;
       flex-shrink: 0;
     }
+    .tt-fallback {
+      margin-top: 16px;
+      padding: 14px 14px 12px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      text-align: center;
+    }
+    .tt-fallback[hidden] { display: none; }
+    .tt-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--body);
+      margin-bottom: 8px;
+    }
+    .tt-copy-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 14px;
+      border: 1px solid var(--emerald);
+      border-radius: 12px;
+      background: #FFFFFF;
+      color: var(--emerald);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.12s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tt-copy-btn:active { transform: scale(0.985); }
+    .tt-copy-btn.copied {
+      background: var(--emerald);
+      color: #FFFFFF;
+    }
+    .tt-hint {
+      margin-top: 8px;
+      font-size: 12px;
+      line-height: 1.38;
+      color: var(--muted);
+    }
   </style>
   <!-- Yandex.Metrika counter -->
   <script type="text/javascript">
@@ -157,29 +202,125 @@
         <svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z"></path>
         </svg>
-        Получить разбор в Telegram
+        <span id="cta-label">Получить разбор в Telegram</span>
       </a>
+      <div id="tt-fallback" class="tt-fallback" hidden>
+        <p class="tt-title">Если TikTok не открыл Telegram</p>
+        <button id="tt-copy-btn" type="button" class="tt-copy-btn">Скопировать @mira_znaki_bot</button>
+        <p class="tt-hint">Или нажмите ⋯ в правом верхнем углу → Открыть в браузере</p>
+      </div>
     </section>
   </main>
   <script>
     (() => {
       const BOT_USERNAME = "mira_znaki_bot";
+      const BOT_HANDLE = `@${BOT_USERNAME}`;
+      // Флаг 50/50 A/B-теста текста кнопки: true = тест активен, false = только "Получить разбор в Telegram"
+      const ENABLE_BTN_AB = true;
+      const BTN_TEXTS = {
+        get: "Получить разбор в Telegram",
+        write: "Написать в Telegram",
+      };
+
       const params = new URLSearchParams(window.location.search);
       const source = params.get("s") ?? params.get("start") ?? params.get("utm_source") ?? "";
       const resolved = /^[a-z0-9_-]{1,32}$/.test(source) ? source : "bio";
+
       const link = document.getElementById("telegram-link");
       const target = new URL(link.href);
       target.searchParams.set("start", resolved);
       link.href = target.href;
 
+      // 50/50 A/B текста главной кнопки с фиксацией в localStorage и поддержкой QA-флага ?btn_v=write|get
+      const pickButtonVariant = () => {
+        if (!ENABLE_BTN_AB) return "get";
+        const forced = params.get("btn_v");
+        if (forced === "write" || forced === "get") return forced;
+        try {
+          if (typeof window.localStorage === "object" && window.localStorage) {
+            const saved = window.localStorage.getItem("mira_btn_v");
+            if (saved === "write" || saved === "get") return saved;
+            const assigned = Math.random() < 0.5 ? "write" : "get";
+            window.localStorage.setItem("mira_btn_v", assigned);
+            return assigned;
+          }
+        } catch (_) {}
+        return Math.random() < 0.5 ? "write" : "get";
+      };
+      const btnVariant = pickButtonVariant();
+      const ctaLabel = document.getElementById("cta-label");
+      if (ctaLabel) {
+        ctaLabel.textContent = BTN_TEXTS[btnVariant] || BTN_TEXTS.get;
+      }
+
       const ua = typeof navigator === "object" && navigator ? String(navigator.userAgent || "") : "";
       const isAndroid = /android/i.test(ua);
+      const isTikTok = resolved === "tt" || /tiktok|musical_ly|bytelocale/i.test(ua);
+
+      const tgDeepUrl = `tg://resolve?domain=${BOT_USERNAME}&start=${encodeURIComponent(resolved)}`;
       const intentUrl =
         `intent://resolve?domain=${BOT_USERNAME}&start=${encodeURIComponent(resolved)}` +
         `#Intent;scheme=tg;action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(target.href)};end`;
 
+      // Показываем блок запасного входа только для TikTok (?s=tt или TikTok WebView)
+      const ttBlock = document.getElementById("tt-fallback");
+      const ttCopyBtn = document.getElementById("tt-copy-btn");
+      if (isTikTok && ttBlock) {
+        ttBlock.hidden = false;
+      }
+
+      const copyHandle = () => {
+        const markCopied = () => {
+          if (!ttCopyBtn) return;
+          ttCopyBtn.textContent = "Скопировано ✓ Откройте Telegram и вставьте";
+          if (ttCopyBtn.classList && typeof ttCopyBtn.classList.add === "function") {
+            ttCopyBtn.classList.add("copied");
+          }
+          setTimeout(() => {
+            ttCopyBtn.textContent = `Скопировать ${BOT_HANDLE}`;
+            if (ttCopyBtn.classList && typeof ttCopyBtn.classList.remove === "function") {
+              ttCopyBtn.classList.remove("copied");
+            }
+          }, 2500);
+        };
+        if (typeof window.ym === "function") {
+          window.ym(114808108, "reachGoal", "copy_tg_handle", { source: resolved, btn_v: btnVariant });
+        }
+        if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(BOT_HANDLE).then(markCopied, () => {
+            fallbackCopy();
+            markCopied();
+          });
+          return;
+        }
+        fallbackCopy();
+        markCopied();
+      };
+
+      const fallbackCopy = () => {
+        try {
+          if (!document || typeof document.createElement !== "function" || !document.body) return;
+          const area = document.createElement("textarea");
+          area.value = BOT_HANDLE;
+          area.setAttribute("readonly", "");
+          area.style.position = "fixed";
+          area.style.opacity = "0";
+          document.body.appendChild(area);
+          area.select();
+          if (typeof document.execCommand === "function") {
+            document.execCommand("copy");
+          }
+          document.body.removeChild(area);
+        } catch (_) {}
+      };
+
+      if (ttCopyBtn && typeof ttCopyBtn.addEventListener === "function") {
+        ttCopyBtn.addEventListener("click", copyHandle);
+      }
+
+      const needsDeepLink = isTikTok || isAndroid;
       let fallbackTimer = null;
-      let intentAttempted = false;
+      let deepLinkAttempted = false;
       const clearFallback = () => {
         if (fallbackTimer !== null) {
           clearTimeout(fallbackTimer);
@@ -188,12 +329,12 @@
       };
       const markLeftPage = () => {
         clearFallback();
-        intentAttempted = false;
+        deepLinkAttempted = false;
       };
       const onVisibilityChange = () => {
         if (typeof document === "object" && document && document.hidden) markLeftPage();
       };
-      if (isAndroid) {
+      if (needsDeepLink) {
         if (typeof document === "object" && document && typeof document.addEventListener === "function") {
           document.addEventListener("visibilitychange", onVisibilityChange);
         }
@@ -205,11 +346,11 @@
       if (typeof link.addEventListener === "function") {
         link.addEventListener("click", (event) => {
           if (typeof window.ym === "function") {
-            window.ym(114808108, "reachGoal", "click_tg", { source: resolved });
+            window.ym(114808108, "reachGoal", "click_tg", { source: resolved, btn_v: btnVariant });
           }
           if (
-            !isAndroid ||
-            intentAttempted ||
+            !needsDeepLink ||
+            deepLinkAttempted ||
             !event ||
             event.defaultPrevented ||
             (event.button !== undefined && event.button !== 0) ||
@@ -222,15 +363,16 @@
             return;
           }
           event.preventDefault();
-          intentAttempted = true;
+          deepLinkAttempted = true;
           clearFallback();
-          window.location.href = intentUrl;
+          // В TikTok WebView сначала пробуем tg://resolve (обходит tiktoklinksafety.eu), на прочем Android – intent://
+          window.location.href = isTikTok ? tgDeepUrl : intentUrl;
           fallbackTimer = setTimeout(() => {
             fallbackTimer = null;
             if (!document.hidden) {
               window.location.href = target.href;
             }
-          }, 2500);
+          }, isTikTok ? 1500 : 2500);
         });
       }
     })();
